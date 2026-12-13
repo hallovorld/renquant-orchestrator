@@ -530,7 +530,7 @@ def _resolve_panel_universe(ctx: RetrainContext) -> "tuple[list[str], dict]":
     return universe, prov
 
 
-def _default_fetch_fn() -> "Callable[..., pd.DataFrame]":
+def _default_fetch_fn(ohlcv_dir: Path) -> "Callable[..., pd.DataFrame]":
     """Resolve the real base-data incremental OHLCV primitive at runtime.
 
     ``fetch_ohlcv_incremental`` lives in ``renquant-base-data``
@@ -541,9 +541,11 @@ def _default_fetch_fn() -> "Callable[..., pd.DataFrame]":
     only, append-merge, timeout-protected; delisted names return their stale
     cache with a warning rather than raising.
     """
-    from renquant_base_data.loaders.data import fetch_ohlcv_incremental  # noqa: PLC0415
+    from functools import partial
+    from renquant_base_data.loaders.data import LocalStore, fetch_ohlcv_incremental  # noqa: PLC0415
 
-    return fetch_ohlcv_incremental
+    # The loader default is relative to the base-data checkout, not the panel.
+    return partial(fetch_ohlcv_incremental, store=LocalStore(data_dir=ohlcv_dir))
 
 
 def _df_max_date(df: "pd.DataFrame | None") -> "dt.date | None":
@@ -1401,7 +1403,7 @@ class RefreshFullUniverseOhlcvTask(Task):
             log.info("[dry-run] would refresh OHLCV for %d panel tickers", len(universe))
             return True
 
-        fetch_fn = ctx.fetch_fn or _default_fetch_fn()
+        fetch_fn = ctx.fetch_fn or _default_fetch_fn(ctx.ohlcv_dir)
         max_dates: dict[str, dt.date | None] = {}
         failed: set[str] = set()
         for ticker in universe:

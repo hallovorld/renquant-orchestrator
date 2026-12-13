@@ -4,6 +4,22 @@
   "description": "REVIEWED exclusions from the alpha158 panel training universe (renquant_orchestrator.retrain_alpha158_fund). A name listed here is removed from the universe BEFORE the OHLCV refresh, the freshness guard AND the panel build (the guard hands base-data's panel build a filtered inventory). Every entry needs a reason from {delisted, merged, symbol_change, data_outage_confirmed}, an ISO effective_date, an http(s) evidence_url and the PR that added it; the retrainer refuses to run on a missing or schema-invalid registry. A stale name that is NOT listed here vetoes the retrain — that veto is the reminder to add a reviewed entry (with evidence) or to fix ingestion. Remove an entry once the versioned inventory (base-data) itself prunes the name.",
   "exclusions": [
     {
+      "ticker": "AES",
+      "reason": "merged",
+      "effective_date": "2026-12-02",
+      "evidence_url": "https://www.sec.gov/Archives/edgar/data/874761/000114036126046491/ef20086799_8k.htm",
+      "added_by_pr": "hallovorld/renquant-orchestrator#1138",
+      "notes": "NYSE Form 25 filed December 2. Last cached bar December 4. Not in the December 13 served watchlist."
+    },
+    {
+      "ticker": "DV",
+      "reason": "delisted",
+      "effective_date": "2026-11-30",
+      "evidence_url": "https://stockanalysis.com/stocks/dv/",
+      "added_by_pr": "hallovorld/renquant-orchestrator#1138",
+      "notes": "DoubleVerify acquired by Nielsen. Last cached bar November 27. Not in the December 13 served watchlist."
+    },
+    {
       "ticker": "IAC",
       "reason": "data_outage_confirmed",
       "effective_date": "2026-05-12",
