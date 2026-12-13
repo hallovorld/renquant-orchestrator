@@ -269,7 +269,11 @@ def test_refresh_resolves_default_fetch_fn_when_not_injected(tmp_path, monkeypat
         calls.append(sym)
         return _ohlcv(FRONTIER)
 
-    monkeypatch.setattr(mod, "_default_fetch_fn", lambda: fake_fetch)
+    def resolve(ohlcv_dir):
+        assert ohlcv_dir == tmp_path / "data" / "ohlcv"
+        return fake_fetch
+
+    monkeypatch.setattr(mod, "_default_fetch_fn", resolve)
     ctx = _ctx(
         tmp_path,
         panel_universe=["A", "B", "C"],
