@@ -1321,26 +1321,25 @@ def test_served_watchlist_read_from_strategy_config(tmp_path, monkeypatch) -> No
 # ── IAC keeps working; registry ∪ --exclude-tickers; explicit universe ───────
 
 
-def test_iac_and_avb_excluded_via_the_committed_registry_without_the_cli_bridge(
+def test_committed_registry_filters_retired_names_without_cli_bridge(
     tmp_path, monkeypatch
 ) -> None:
-    """With the umbrella's --exclude-tickers IAC bridge gone, the committed
-    registry alone keeps IAC (frozen since 2026-05-12) and AVB out."""
-    _inventory(tmp_path, ["AAPL", "AVB", "IAC", "MSFT"])
-    md = {"AAPL": FRONTIER, "MSFT": FRONTIER, "IAC": FROZEN, "AVB": FRONTIER - dt.timedelta(days=4)}
+    retired = ["AES", "AVB", "DV", "IAC"]
+    _inventory(tmp_path, ["AAPL", *retired, "MSFT"])
+    md = {"AAPL": FRONTIER, "MSFT": FRONTIER, **dict.fromkeys(retired, FROZEN)}
     ctx = _strict(tmp_path, md, exclusion_registry_path=mod.DEFAULT_EXCLUSION_REGISTRY_PATH)
     posted = _posted(monkeypatch)
     assert mod.PanelUniverseFreshnessGuardTask().run(ctx) is True
     assert posted == []
     rep = ctx.freshness_report
-    assert rep["excluded_names"] == ["AVB", "IAC"]
-    assert sorted(rep["registry_excluded"]) == ["AVB", "IAC"]
+    assert rep["excluded_names"] == retired
+    assert sorted(rep["registry_excluded"]) == retired
     assert rep["cli_excluded"] == []
     assert rep["n_universe"] == 2 and rep["n_stale"] == 0
     assert "exclusion_registry_path" not in rep["overrides"]  # the default is not an override
     on_disk = json.loads(ctx.effective_inventory_path.read_text())
     assert on_disk["tier_A_tickers"] == ["AAPL", "MSFT"]
-    assert on_disk["delisted_tickers"] == ["AVB", "IAC"]
+    assert on_disk["delisted_tickers"] == retired
 
 
 def test_registry_and_exclude_tickers_union(tmp_path, monkeypatch) -> None:
