@@ -26,7 +26,7 @@ NEXT:     operator edits/approves and merges as `haorensjtu-dev`, adds the LONG 
 |---|---|---|
 | Weekly runs that reached the WF gate, 2026-11-05..2026-11-30 (window verified; earlier/later runs not claimed) | each logged "WF gate REJECTED staged model"; the 2026-11-12 run's disposition is `refused on 'quality_floor'` | [VERIFIED logs/weekly_wf_promote/2026-11-05 … 2026-11-30 logs; disposition line read in 2026-11-12.log:601]. Runs on other dates in that window and from 2026-12-01 on logged "Training FAILED — production artifact unchanged" and never reached WF; the 2026-11-14 log is one of those |
 | 120-day shift placebo IC of the 2026-11-12 candidate | 0.0347 vs enforced ceiling 0.0188 (0.5×aligned IC +0.0376) | [VERIFIED logs/weekly_wf_promote/2026-11-12.log:548-551, placebo_ceiling FAIL]. This is the time-shift placebo, NOT the label-shuffle control |
-| shuffled-label IC, same candidate | −0.0044 (passes |·|<0.005) | [VERIFIED 2026-11-12.log:549]. No leakage claim is made: the shuffle control is clean and the shifted-placebo excess is unexplained here |
+| shuffled-label IC, same candidate | −0.0044 (passes |·|<0.005) | [VERIFIED 2026-11-12.log:551]. No leakage claim is made: the shuffle control is clean and the shifted-placebo excess is unexplained here |
 | genuine IC (aligned − placebo), 2026-11-12 candidate | +0.0030 (pooled diagnostic +0.0058); the +0.020 genuine-IC test is **shadow-only, not enforced** by gate v2; the enforced failures are the placebo ceiling and the difference-test `quality_floor` | [VERIFIED 2026-11-12.log:548-551, 581-587, 599] |
 | mean WF Sharpe vs SPY, 2026-11-12 candidate | +0.502 vs +1.081 (beat SPY Sharpe 0/3, APY 0/3) | [VERIFIED 2026-11-12.log:444] |
 | 104 sell-only decisions, 2026-11-09..13 only | `no trade (drawdown_halt)` on 11-09, 11-10, 11-13; `no trade (transition_window)` on 11-11, 11-12; held=0 | [VERIFIED logs/daily_104/2026-11-09..13.log DECISION lines]. No claim is made about `no_candidates` or about dates outside this window |
@@ -117,6 +117,12 @@ posts a one-page read-out (forced-model buys vs SPY, vs the cash it displaced) s
    restoration of a passing pair does not lift suspension.
 2. Pipeline preflight: `P-WF-GATE` / `P-REGIME-IC` soft only on exact stamp + unexpired + NOT suspended
    (durable state check, §3) (pipeline repo); buy admission also checks the durable suspension state.
+   **Positive authorization match at every downgrade and every forced buy** (not only at promotion time): the
+   current authorization (`doc/policy/weekly-forced-promote.json` + ledger row) must be readable, active,
+   unrevoked, and bound to the SAME policy id and expiry as the stamp. Absence of a suspension record is NOT
+   sufficient. Unreadable/missing/revoked/mismatched policy → both gates stay HARD and forced buys are denied.
+   Required test: restart with a still-valid stamp and a revoked or missing policy BEFORE any suspension record
+   is written → gates hard, forced buys denied.
 3. Decision pipeline: the §2 caps + §3 kill-switch evaluator, with a read-only status line in the daily page.
 4. Manifest/ledger/doc updates; `sentinel_acks` untouched.
 Each carries its own progress doc and full codex review (none is fast-path eligible: touches pipeline/ops).
@@ -133,4 +139,11 @@ Each carries its own progress doc and full codex review (none is fast-path eligi
 - This policy lifts a block; it does not create edge. §0 records the gate's measurements for the one verified WF
   run (2026-11-12) and the verified REJECT window; it is not a verdict on any future candidate.
 - It does not fix the weekly training failures (stale bars from fetch timeouts, RenQuant#647 only surfaces them).
-- Until §6 exists and §5 lands, **nothing changes**: 104 stays sell-only and the weekly job keeps exiting 1 on REJECT.
+- Until §6 exists and §5 lands, **nothing changes**: the weekly job keeps exiting 1 on REJECT and no forced buys
+  are admitted. "Sell-only" is the *intended* fallback, not a guaranteed one: [VERIFIED
+  RenQuant logs/daily_104/2026-12-11.log:589-593] the sell-only retry itself failed `P-BROKER-FILL-FRESHNESS`
+  (`full_rc=2`, `sell_rc=2`), so no decision completed that day. This policy leaves that independent hard stop
+  intact — it does not restore exit coverage. Also [FROM Codex review, 2026-12-13] the Dec 13 staging replay
+  failed regime sanity and trade monotonicity, so under the proposed defaults it would remain ineligible.
+- §6's authorization date (2026-11-14) is the operator's quoted instruction, not a dated ratification of these
+  finalized parameters; the operator replaces it with the actual decision date and final parameters on adoption.
