@@ -16,8 +16,8 @@ EVIDENCE: see §0. This is a policy proposal; the numbers are the risk the opera
           existing data: RenQuant logs/weekly_wf_promote/2026-11-12.log (the run that reached WF: quality_floor REJECT, 120-day shift placebo 0.0347 vs enforced ceiling 0.0188, genuine IC +0.0030; verdict file 20261112T211851Z.fallback_verdict.json) and the 2026-11-05..2026-11-30 weekly logs (REJECT-at-WF runs); 2026-11-14 log is a TRAINING FAILURE and is NOT cited as a WF result; daily_104 logs 2026-11-09..13 (sell-only); see §0 table for [VERIFIED]/[FROM] provenance
           best-known?:   n/a — this PR names no candidate model and gives no edge verdict; §0 only records what the gate measured for the one verified WF run (2026-11-12). Any ratification must attach §4(b) evidence (artifact, existing results, best-known comparison) for the actual candidate
           scope:         "this is the weekly-forced-promote policy proposal, prod-affecting once ratified, vs existing gate (row 1: REJECTED weekly candidates do not ship)"
-NEXT:     operator edits/approves and merges as `haorensjtu-dev`, adds the LONG row in §6 in the SAME merge or a
-          follow-up reviewed PR; only then do the implementation PRs in §5 begin. Agents do NOT implement before
+NEXT:     the operator ratifies by recording a dated decision and the LONG row in §6 (operator ratification is separate
+          from code-owner approval: an independent reviewer approves the PR, and the PR author never self-merges); only then do the implementation PRs in §5 begin. Agents do NOT implement before
           that row exists.
 
 ## 0. What the operator is accepting — measured, not assumed
@@ -26,7 +26,7 @@ NEXT:     operator edits/approves and merges as `haorensjtu-dev`, adds the LONG 
 |---|---|---|
 | Weekly runs that reached the WF gate, 2026-11-05..2026-11-30 (window verified; earlier/later runs not claimed) | each logged "WF gate REJECTED staged model"; the 2026-11-12 run's disposition is `refused on 'quality_floor'` | [VERIFIED logs/weekly_wf_promote/2026-11-05 … 2026-11-30 logs; disposition line read in 2026-11-12.log:601]. Runs on other dates in that window and from 2026-12-01 on logged "Training FAILED — production artifact unchanged" and never reached WF; the 2026-11-14 log is one of those |
 | 120-day shift placebo IC of the 2026-11-12 candidate | 0.0347 vs enforced ceiling 0.0188 (0.5×aligned IC +0.0376) | [VERIFIED logs/weekly_wf_promote/2026-11-12.log:548-551, placebo_ceiling FAIL]. This is the time-shift placebo, NOT the label-shuffle control |
-| shuffled-label IC, same candidate | −0.0044 (passes |·|<0.005) | [VERIFIED 2026-11-12.log:551]. No leakage claim is made: the shuffle control is clean and the shifted-placebo excess is unexplained here |
+| shuffled-label IC, same candidate | −0.0044 (passes the absolute shuffled IC < 0.005 threshold) | [VERIFIED 2026-11-12.log:551]. No leakage claim is made: the shuffle control is clean and the shifted-placebo excess is unexplained here |
 | genuine IC (aligned − placebo), 2026-11-12 candidate | +0.0030 (pooled diagnostic +0.0058); the +0.020 genuine-IC test is **shadow-only, not enforced** by gate v2; the enforced failures are the placebo ceiling and the difference-test `quality_floor` | [VERIFIED 2026-11-12.log:548-551, 581-587, 599] |
 | mean WF Sharpe vs SPY, 2026-11-12 candidate | +0.502 vs +1.081 (beat SPY Sharpe 0/3, APY 0/3) | [VERIFIED 2026-11-12.log:444] |
 | 104 sell-only decisions, 2026-11-09..13 only | `no trade (drawdown_halt)` on 11-09, 11-10, 11-13; `no trade (transition_window)` on 11-11, 11-12; held=0 | [VERIFIED logs/daily_104/2026-11-09..13.log DECISION lines]. No claim is made about `no_candidates` or about dates outside this window |
@@ -96,8 +96,15 @@ BEFORE (i) any forced promotion and (ii) every buy admission and every §5.2/§2
 policy blocks buys even if a stamped, unexpired artifact is still being served (e.g. rollback failed, or the
 restored "prior" pair is itself a forced weekly backup). Restoring a pair — even one that passes — does NOT
 lift suspension; buys stay blocked (sell-only) until a NEW ledger authorization clears the state. Restoration
-targets the preserved `pre_policy_<policy-id>` pair (§1), not the rolling weekly backup. These controls
-(state check, preserved original, tests below) are prerequisites before the exception is enabled at all.
+targets the preserved `pre_policy_<policy-id>` pair (§1), not the rolling weekly backup. **Positive durable ACTIVE state** (not merely absence of a suspension
+record): authorization initializes, once, a durable state record bound to the policy id (`state=active`,
+`policy_id`, `expiry`, written only by the authorization step). Forced promotion, every §5.2 gate downgrade and every
+forced buy require this record to be present, readable and matching the policy id/expiry. A missing, unreadable or
+mismatched state record is treated as SUSPENDED (fail closed) — a lost state file after a loss-triggered suspension
+with failed rollback cannot be mistaken for a policy that never suspended, even though the original policy stays
+readable/unrevoked and the stamped pair is still served. Recovery requires a NEW ledger authorization that
+re-initializes the state. These controls (state check, preserved original, tests below) are prerequisites before
+the exception is enabled at all.
 
 ## 4. Expiry and review
 
@@ -114,9 +121,11 @@ posts a one-page read-out (forced-model buys vs SPY, vs the cash it displaced) s
    Suspension tests (required before enabling): successive forced weeks (backup is itself forced; original
    `pre_policy_*` pair still preserved); revocation before expiry; process restart (state persists, buys stay
    blocked); rollback failure (stamped artifact still served → buys still blocked by the durable state);
-   restoration of a passing pair does not lift suspension.
+   restoration of a passing pair does not lift suspension; **state-loss restart test**: after a loss-triggered
+   suspension, delete the state file while the original policy stays active/unrevoked and the stamped pair stays
+   served → gates HARD, forced buys denied, only a fresh ledger authorization recovers.
 2. Pipeline preflight: `P-WF-GATE` / `P-REGIME-IC` soft only on exact stamp + unexpired + NOT suspended
-   (durable state check, §3) (pipeline repo); buy admission also checks the durable suspension state.
+   (positive durable ACTIVE-state check, §3) (pipeline repo); buy admission also checks the durable suspension state.
    **Positive authorization match at every downgrade and every forced buy** (not only at promotion time): the
    current authorization (`doc/policy/weekly-forced-promote.json` + ledger row) must be readable, active,
    unrevoked, and bound to the SAME policy id and expiry as the stamp. Absence of a suspension record is NOT
